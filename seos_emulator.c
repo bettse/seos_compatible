@@ -265,6 +265,9 @@ NfcCommand seos_worker_listener_process_message(Seos* seos) {
     } else {
         // I'm trying to find a good place to re-assert that we're emulating so we don't get stuck on a previous UI screen when we emulate repeatedly
         view_dispatcher_send_custom_event(seos->view_dispatcher, SeosCustomEventEmulate);
+        // A card answers every command: an unknown one gets the same status as an unknown AID
+        bit_buffer_append_bytes(
+            tx_buffer, (uint8_t*)SEOS_SW_FILE_NOT_FOUND, sizeof(SEOS_SW_FILE_NOT_FOUND));
     }
 
     return ret;
