@@ -5,8 +5,6 @@
 #include <furi.h>
 #include <lib/toolbox/bit_buffer.h>
 
-#include <mbedtls/des.h>
-#include <mbedtls/aes.h>
 
 #include "secure_messaging.h"
 #include "seos_common.h"

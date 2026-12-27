@@ -2,26 +2,6 @@
 
 #include "seos_tlv.h"
 
-/* The hash calls were renamed between mbedTLS releases: 2.x deprecated the
- * plain names in favour of an _ret suffix, and 3.x dropped the suffix again.
- * Only 3.x carries the version macro into the hash headers, so its absence
- * marks the older spelling. */
-#if !defined(MBEDTLS_VERSION_MAJOR) || MBEDTLS_VERSION_MAJOR < 3
-#define seos_sha1_starts(ctx)          mbedtls_sha1_starts_ret(ctx)
-#define seos_sha1_update(ctx, b, n)    mbedtls_sha1_update_ret(ctx, b, n)
-#define seos_sha1_finish(ctx, out)     mbedtls_sha1_finish_ret(ctx, out)
-#define seos_sha256_starts(ctx, is224) mbedtls_sha256_starts_ret(ctx, is224)
-#define seos_sha256_update(ctx, b, n)  mbedtls_sha256_update_ret(ctx, b, n)
-#define seos_sha256_finish(ctx, out)   mbedtls_sha256_finish_ret(ctx, out)
-#else
-#define seos_sha1_starts(ctx)          mbedtls_sha1_starts(ctx)
-#define seos_sha1_update(ctx, b, n)    mbedtls_sha1_update(ctx, b, n)
-#define seos_sha1_finish(ctx, out)     mbedtls_sha1_finish(ctx, out)
-#define seos_sha256_starts(ctx, is224) mbedtls_sha256_starts(ctx, is224)
-#define seos_sha256_update(ctx, b, n)  mbedtls_sha256_update(ctx, b, n)
-#define seos_sha256_finish(ctx, out)   mbedtls_sha256_finish(ctx, out)
-#endif
-
 #define TAG "SecureMessaging"
 
 static uint8_t padding[16] =
@@ -48,44 +28,19 @@ static bool checksum_objects(
     uint8_t* context = cipher == AES_128_CBC ? secure_messaging->aesContext :
                                                secure_messaging->desContext;
 
-    /* The counter, then the header and the objects, each group padded to a
-     * block boundary. Sized from what is actually being checksummed rather
-     * than from a ceiling every caller would pay for. */
-    size_t input_cap = block_size + header_len + objects_len + 2 * block_size;
-    uint8_t* input = malloc(input_cap);
-    if(!input) {
-        FURI_LOG_W(TAG, "No room for %zu bytes of checksum input", input_cap);
-        return false;
-    }
-    size_t input_len = 0;
-
-    memcpy(input, context, block_size);
-    input_len += block_size;
-
+    /* Stream each padded group so a large protected APDU needs no checksum
+     * assembly allocation. A full block of padding is mandatory when aligned. */
+    SeosCryptoPart parts[5];
+    size_t count = 0;
+    parts[count++] = (SeosCryptoPart){context, block_size};
     if(header_len > 0) {
-        memcpy(input + input_len, header, header_len);
-        input_len += header_len;
-        size_t remainder = input_len % block_size;
-        memcpy(input + input_len, padding, block_size - remainder);
-        input_len += block_size - remainder;
+        parts[count++] = (SeosCryptoPart){header, header_len};
+        parts[count++] = (SeosCryptoPart){padding, block_size - header_len % block_size};
     }
-
-    memcpy(input + input_len, objects, objects_len);
-    input_len += objects_len;
-    size_t remainder = input_len % block_size;
-    memcpy(input + input_len, padding, block_size - remainder);
-    input_len += block_size - remainder;
-
-    bool ok = seos_cipher_cmac(
-        cipher,
-        secure_messaging->CMACKey,
-        sizeof(secure_messaging->CMACKey),
-        input,
-        input_len,
-        cmac);
-
-    free(input);
-    return ok;
+    parts[count++] = (SeosCryptoPart){objects, objects_len};
+    parts[count++] = (SeosCryptoPart){padding, block_size - objects_len % block_size};
+    return seos_crypto_cmac_parts(
+        cipher == AES_128_CBC, secure_messaging->CMACKey, parts, count, cmac);
 }
 
 /* Walks the data objects from `body_offset` to the checksum object.
@@ -284,19 +239,15 @@ SecureMessaging* secure_messaging_alloc(AuthParameters* params) {
     for(size_t i = 0; i < 32; i += unit) {
         buffer[3] = iterations++;
         if(params->hash == SHA1) {
-            mbedtls_sha1_context ctx;
-            mbedtls_sha1_init(&ctx);
-            seos_sha1_starts(&ctx);
-            seos_sha1_update(&ctx, buffer, index);
-            seos_sha1_finish(&ctx, accumulator + i);
-            mbedtls_sha1_free(&ctx);
+            if(!seos_crypto_sha1(buffer, index, accumulator + i)) {
+                free(secure_messaging);
+                return NULL;
+            }
         } else if(params->hash == SHA256) {
-            mbedtls_sha256_context ctx;
-            mbedtls_sha256_init(&ctx);
-            seos_sha256_starts(&ctx, 0);
-            seos_sha256_update(&ctx, buffer, index);
-            seos_sha256_finish(&ctx, accumulator + i);
-            mbedtls_sha256_free(&ctx);
+            if(!seos_crypto_sha256(buffer, index, accumulator + i)) {
+                free(secure_messaging);
+                return NULL;
+            }
         } else {
             FURI_LOG_W(TAG, "Could not match hash algorithm");
         }

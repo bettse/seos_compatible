@@ -73,30 +73,7 @@ static bool
     cbc(bool aes, bool encrypt, uint8_t key[16], size_t length, const uint8_t* in, uint8_t* out) {
     uint8_t iv[16];
     memset(iv, 0, sizeof(iv));
-    int rtn;
-
-    if(aes) {
-        mbedtls_aes_context ctx;
-        mbedtls_aes_init(&ctx);
-        rtn = encrypt ? mbedtls_aes_setkey_enc(&ctx, key, 128) :
-                        mbedtls_aes_setkey_dec(&ctx, key, 128);
-        if(rtn == 0) {
-            rtn = mbedtls_aes_crypt_cbc(
-                &ctx, encrypt ? MBEDTLS_AES_ENCRYPT : MBEDTLS_AES_DECRYPT, length, iv, in, out);
-        }
-        mbedtls_aes_free(&ctx);
-    } else {
-        mbedtls_des3_context ctx;
-        mbedtls_des3_init(&ctx);
-        rtn = encrypt ? mbedtls_des3_set2key_enc(&ctx, key) : mbedtls_des3_set2key_dec(&ctx, key);
-        if(rtn == 0) {
-            rtn = mbedtls_des3_crypt_cbc(
-                &ctx, encrypt ? MBEDTLS_DES_ENCRYPT : MBEDTLS_DES_DECRYPT, length, iv, in, out);
-        }
-        mbedtls_des3_free(&ctx);
-    }
-
-    return rtn == 0;
+    return seos_crypto_cbc(aes, encrypt, key, iv, in, length, out);
 }
 
 bool seos_worker_aes_decrypt(

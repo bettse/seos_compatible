@@ -1,4 +1,10 @@
 # For details & more options, see documentation/AppManifests.md in firmware repo
+from pathlib import Path
+
+app_root = Path(app_manifest_path).parent
+tc = {"Lib": Lib}
+exec((app_root / "lib/tiny-crypto-c/ports/flipper/tc_flipper.fam").read_text(encoding="utf-8"), tc)
+tc_defines, tc_library = tc["tiny_crypto"](app_root)
 
 App(
     appid="seos",  # Must be unique
@@ -15,7 +21,8 @@ App(
     fap_weburl="https://github.com/bettse/seos_compatible",
     fap_icon_assets="images",  # Image assets to compile for this application
     fap_file_assets="files",
-    fap_libs=["mbedtls"],
+    cdefines=tc_defines,
+    fap_private_libs=[tc_library],
     # lib/ holds the host test suite. The *_fal directories are built as
     # plugins below, so they must not also go into the app.
     sources=["*.c*", "!lib", "!ble_ext_fal", "!ble_native_fal", "!ble_shared"],

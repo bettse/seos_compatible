@@ -4,19 +4,14 @@
 #
 # The app's own sources are compiled directly against the shims in
 # lib/host_tests, so the tests exercise the same code the firmware runs.
-# mbedTLS 4 dropped DES, so a 3.x install is preferred when one is present.
 
 HOST_TESTS := lib/host_tests
 MUNIT      := $(HOST_TESTS)/vendor/munit
 
-MBEDTLS_PREFIX := $(firstword $(wildcard /opt/homebrew/opt/mbedtls@3 /usr/local/opt/mbedtls@3))
-
-HOST_TEST_CFLAGS := -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -g -I. -I$(HOST_TESTS) -I$(MUNIT) -Ible_shared
-HOST_TEST_LDFLAGS := -lmbedcrypto
-ifneq ($(MBEDTLS_PREFIX),)
-HOST_TEST_CFLAGS  += -I$(MBEDTLS_PREFIX)/include
-HOST_TEST_LDFLAGS += -L$(MBEDTLS_PREFIX)/lib
-endif
+TINY_CRYPTO := lib/tiny-crypto-c
+HOST_TEST_CFLAGS := -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -g -I. -I$(HOST_TESTS) -I$(MUNIT) -Ible_shared -I$(TINY_CRYPTO)/src -DTC_USER_CONFIG='"tc_user_config.h"'
+HOST_TEST_LDFLAGS :=
+TINY_CRYPTO_SOURCES := $(addprefix $(TINY_CRYPTO)/,$(shell python3 -c 'import json; print(" ".join(json.load(open("manifest.json"))["sources"]))'))
 
 HOST_TEST_SUPPORT := \
 	$(MUNIT)/munit.c \
@@ -56,6 +51,7 @@ HOST_TEST_APP_SOURCES := \
 	seos_credential_parse.c \
 	seos_iso14443_4.c \
 	cmac.c \
+	seos_crypto.c \
 	seos_common.c \
 	secure_messaging.c \
 	seos_protocol.c \
@@ -75,7 +71,7 @@ COVERAGE_FLAGS := -fprofile-instr-generate -fcoverage-mapping
 test-host:
 	@mkdir -p build/host_tests
 	$(CC) $(HOST_TEST_CFLAGS) \
-		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) \
+		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) $(TINY_CRYPTO_SOURCES) \
 		-o build/host_tests/seos_tests $(HOST_TEST_LDFLAGS)
 	./build/host_tests/seos_tests
 
@@ -101,14 +97,14 @@ sys.exit(print("Plugins call these, but the app does not export them:") or print
 test-asan:
 	@mkdir -p build/host_tests
 	$(CC) $(HOST_TEST_CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer \
-		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) \
+		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) $(TINY_CRYPTO_SOURCES) \
 		-o build/host_tests/seos_tests_asan $(HOST_TEST_LDFLAGS)
 	./build/host_tests/seos_tests_asan
 
 coverage:
 	@mkdir -p $(COVERAGE_DIR)
 	$(CC) $(HOST_TEST_CFLAGS) $(COVERAGE_FLAGS) \
-		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) \
+		$(HOST_TEST_SUPPORT) $(HOST_TEST_SOURCES) $(HOST_TEST_APP_SOURCES) $(TINY_CRYPTO_SOURCES) \
 		-o $(COVERAGE_DIR)/seos_tests $(HOST_TEST_LDFLAGS)
 	@cd $(COVERAGE_DIR) && LLVM_PROFILE_FILE=seos.profraw ./seos_tests > /dev/null
 	@xcrun llvm-profdata merge -sparse $(COVERAGE_DIR)/seos.profraw -o $(COVERAGE_DIR)/seos.profdata

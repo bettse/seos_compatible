@@ -1,0 +1,13 @@
+src/common.c
+src/aes.c
+src/des_modes.c
+src/des_mac.c
+src/des_bindings.c
+src/des.c
+src/hash_core.c
+src/hash.c
+src/aes_modes.c
+src/aes_cmac.c
+src/aes_mac.c
+src/block_modes.c
+src/mac_core.c

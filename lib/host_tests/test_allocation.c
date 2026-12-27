@@ -93,13 +93,14 @@ static MunitResult test_long_session_allocation(const MunitParameter p[], void* 
 
     munit_logf(MUNIT_LOG_INFO, "%u allocations per exchange", per_exchange);
 
-    /* A wrap, a handle and an unwrap. Measured at eighteen, several of which
-     * are the buffer mock taking two allocations where the device takes one,
+    /* A wrap, a handle and an unwrap. Streaming CMAC removes four checksum
+     * allocations from the earlier eighteen per exchange. Several remaining
+     * allocations are the buffer mock taking two where the device takes one,
      * so this is an upper bound on churn rather than the device's figure.
      *
      * Whether this much churn fragments anything is a question about the
      * device's allocator and cannot be answered here. */
-    munit_assert_uint(per_exchange, <=, 20);
+    munit_assert_uint(per_exchange, <=, 14);
 
     bit_buffer_free(wire);
     bit_buffer_free(answer);
