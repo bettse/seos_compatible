@@ -43,3 +43,31 @@ bool seos_crypto_sha1(const uint8_t* input, size_t length, uint8_t output[20]) {
 bool seos_crypto_sha256(const uint8_t* input, size_t length, uint8_t output[32]) {
     return TC_SHA256_digest((TC_bytes){input, length}, output) == TC_OK;
 }
+
+bool seos_crypto_cmac_parts(
+    bool aes,
+    const uint8_t key[16],
+    const SeosCryptoPart* parts,
+    size_t part_count,
+    uint8_t* output) {
+    if(!key || !parts || !output) return false;
+    TC_status status;
+    if(aes) {
+        struct TC_AES_CMAC_ctx ctx;
+        status = TC_AES_CMAC_init(&ctx, (TC_bytes){key, 16});
+        for(size_t i = 0; status == TC_OK && i < part_count; i++) {
+            status = TC_AES_CMAC_update(&ctx, (TC_bytes){parts[i].data, parts[i].length});
+        }
+        if(status == TC_OK) status = TC_AES_CMAC_final(&ctx, (TC_buffer){output, 16});
+        TC_AES_CMAC_ctx_clear(&ctx);
+    } else {
+        struct TC_DES_CMAC_ctx ctx;
+        status = TC_DES_CMAC_init(&ctx, (TC_bytes){key, 16});
+        for(size_t i = 0; status == TC_OK && i < part_count; i++) {
+            status = TC_DES_CMAC_update(&ctx, (TC_bytes){parts[i].data, parts[i].length});
+        }
+        if(status == TC_OK) status = TC_DES_CMAC_final(&ctx, (TC_buffer){output, 8});
+        TC_DES_CMAC_ctx_clear(&ctx);
+    }
+    return status == TC_OK;
+}

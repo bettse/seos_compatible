@@ -10,7 +10,7 @@ python3 "$source_root/tools/select_sources.py" --preset none \
     --define TC_AES_ENABLE_CBC_DECRYPT=ON \
     --define TC_AES_ENABLE_CMAC=ON \
     --define TC_AES_CMAC_GENERATE_WIDTHS=none \
-    --define TC_AES_CMAC_GENERATE_ONESHOT_WIDTHS=128 \
+    --define TC_AES_CMAC_GENERATE_STREAM_WIDTHS=128 \
     --define TC_AES_CMAC_VERIFY_WIDTHS=none \
     --define TC_ENABLE_DES=ON \
     --define TC_DES_SBOX_MODE=fast \
@@ -19,7 +19,7 @@ python3 "$source_root/tools/select_sources.py" --preset none \
     --define TC_DES_ENABLE_CBC_ENCRYPT=ON \
     --define TC_DES_ENABLE_CBC_DECRYPT=ON \
     --define TC_DES_ENABLE_CMAC=ON \
-    --define TC_DES_CMAC_TDEA2_GENERATE_ONESHOT=ON \
+    --define TC_DES_CMAC_TDEA2_GENERATE_STREAM=ON \
     --define TC_ENABLE_SHA1=ON \
     --define TC_SHA1_PUBLIC_ONESHOT=ON \
     --define TC_ENABLE_SHA256=ON \
