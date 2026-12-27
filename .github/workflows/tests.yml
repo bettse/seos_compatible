@@ -9,8 +9,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install mbedTLS
-        run: sudo apt-get update && sudo apt-get install -y libmbedtls-dev
+        with:
+          submodules: true
       - name: Check the plugin API table
         run: make check-plugin-api
       - name: Run host tests
