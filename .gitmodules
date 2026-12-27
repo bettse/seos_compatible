@@ -1,0 +1,4 @@
+[submodule "lib/tiny-crypto-c"]
+	path = lib/tiny-crypto-c
+	url = git@github.com:mistial-dev/tiny-crypto-c.git
+	branch = flipper

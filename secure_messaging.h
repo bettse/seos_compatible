@@ -3,10 +3,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include <mbedtls/des.h>
-#include <mbedtls/aes.h>
-#include <mbedtls/sha1.h>
-#include <mbedtls/sha256.h>
+#include "seos_crypto.h"
 
 #include "seos_common.h"
 #include "cmac.h"

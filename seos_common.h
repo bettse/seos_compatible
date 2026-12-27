@@ -8,8 +8,7 @@
 #include <lib/toolbox/bit_buffer.h>
 #include <lib/toolbox/hex.h>
 
-#include <mbedtls/des.h>
-#include <mbedtls/aes.h>
+#include "seos_crypto.h"
 
 #include "cmac.h"
 

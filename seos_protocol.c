@@ -247,7 +247,7 @@ void seos_emulator_des_adf_payload(SeosCredential* credential, uint8_t* buffer) 
     memcpy(iv + 0, rnd, sizeof(rnd));
     memcpy(iv + sizeof(rnd), cmac, sizeof(iv) - sizeof(rnd));
 
-    // Copy IV to buffer because mbedtls_des3_crypt_cbc mutates it
+    // The first block carries the IV.
     memcpy(buffer + 0, iv, sizeof(iv));
 
     uint8_t clear[0x30];
@@ -264,12 +264,7 @@ void seos_emulator_des_adf_payload(SeosCredential* credential, uint8_t* buffer) 
     memcpy(clear + index, credential->diversifier, credential->diversifier_len);
     index += credential->diversifier_len;
 
-    mbedtls_des3_context ctx;
-    mbedtls_des3_init(&ctx);
-    mbedtls_des3_set2key_enc(&ctx, SEOS_ADF1_PRIV_ENC);
-    mbedtls_des3_crypt_cbc(
-        &ctx, MBEDTLS_DES_ENCRYPT, sizeof(clear), iv, clear, buffer + sizeof(iv));
-    mbedtls_des3_free(&ctx);
+    seos_crypto_cbc(false, true, SEOS_ADF1_PRIV_ENC, iv, clear, sizeof(clear), buffer + sizeof(iv));
 }
 
 void seos_emulator_aes_adf_payload(SeosCredential* credential, uint8_t* buffer) {
@@ -286,7 +281,7 @@ void seos_emulator_aes_adf_payload(SeosCredential* credential, uint8_t* buffer) 
     memcpy(iv + 0, rnd, sizeof(rnd));
     memcpy(iv + sizeof(rnd), cmac, sizeof(iv) - sizeof(rnd));
 
-    // Copy IV to buffer because mbedtls_aes_crypt_cbc mutates it
+    // The first block carries the IV.
     memcpy(buffer + 0, iv, sizeof(iv));
 
     uint8_t clear[0x30];
@@ -304,12 +299,7 @@ void seos_emulator_aes_adf_payload(SeosCredential* credential, uint8_t* buffer) 
     memcpy(clear + index, credential->diversifier, credential->diversifier_len);
     index += credential->diversifier_len;
 
-    mbedtls_aes_context ctx;
-    mbedtls_aes_init(&ctx);
-    mbedtls_aes_setkey_enc(&ctx, SEOS_ADF1_PRIV_ENC, sizeof(SEOS_ADF1_PRIV_ENC) * 8);
-    mbedtls_aes_crypt_cbc(
-        &ctx, MBEDTLS_AES_ENCRYPT, sizeof(clear), iv, clear, buffer + sizeof(iv));
-    mbedtls_aes_free(&ctx);
+    seos_crypto_cbc(true, true, SEOS_ADF1_PRIV_ENC, iv, clear, sizeof(clear), buffer + sizeof(iv));
 }
 
 /* How much of a saved select answer to send, or zero if it is not one.
@@ -746,22 +736,12 @@ bool seos_reader_select_adf_response(
     memcpy(iv, cryptogram.value, block_size);
     const uint8_t* enc = cryptogram.value + block_size;
 
-    if(params->cipher == AES_128_CBC) {
-        mbedtls_aes_context ctx;
-        mbedtls_aes_init(&ctx);
-        mbedtls_aes_setkey_dec(&ctx, SEOS_ADF1_PRIV_ENC, sizeof(SEOS_ADF1_PRIV_ENC) * 8);
-        mbedtls_aes_crypt_cbc(&ctx, MBEDTLS_AES_DECRYPT, enc_len, iv, enc, clear);
-        mbedtls_aes_free(&ctx);
-    } else if(params->cipher == TWO_KEY_3DES_CBC_MODE) {
-        mbedtls_des3_context ctx;
-        mbedtls_des3_init(&ctx);
-        mbedtls_des3_set2key_dec(&ctx, SEOS_ADF1_PRIV_ENC);
-        mbedtls_des3_crypt_cbc(&ctx, MBEDTLS_DES_DECRYPT, enc_len, iv, enc, clear);
-        mbedtls_des3_free(&ctx);
-    } else {
+    if(params->cipher != AES_128_CBC && params->cipher != TWO_KEY_3DES_CBC_MODE) {
         FURI_LOG_W(TAG, "Unhandled cipher (%d)", params->cipher);
         return false;
     }
+    if(!seos_crypto_cbc(params->cipher == AES_128_CBC, false, SEOS_ADF1_PRIV_ENC,
+                        iv, enc, enc_len, clear)) return false;
 
     /* What comes back is an application identifier and the diversifier the
      * card's keys were derived with. Read only as far as was decrypted: past

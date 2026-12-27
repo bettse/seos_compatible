@@ -1,7 +1,5 @@
 #pragma once
 
-#include <mbedtls/des.h>
-#include <mbedtls/aes.h>
 
 #include "seos_credential.h"
 #include "secure_messaging.h"

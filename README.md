@@ -31,6 +31,19 @@ Seos®, HID Global®, and ASSA ABLOY® are trademarks or registered trademarks o
 
 ## 🧪 Tests
 
+The app pins the `flipper-v3.0.1` export of
+[`tiny-crypto-c`](https://github.com/mistial-dev/tiny-crypto-c) as a submodule.
+After cloning, run `git submodule update --init`, then `ufbt` to build the app.
+`scripts/select-tiny-crypto.sh` regenerates the manifest and headers from the
+matching full `v3.0.1` source checkout. The selected crypto is AES-128 CBC,
+two-key 3DES CBC, one-shot AES/3DES CMAC, and one-shot SHA-1/SHA-256. AES and
+DES use their fast S-box modes. The app does not use other tiny-crypto-c features.
+
+On the Flipper SDK target 7, API 88.2, the selected app built to 164,876 bytes,
+compared with 167,684 bytes for the upstream mbedTLS build. The app ELF's
+text/data/BSS changed from 53,580/76/3,216 to 48,372/71/609 bytes. These
+figures include the whole app and embedded BLE plugins, not just crypto.
+
 `make test-host` builds and runs the suite on this machine. `make test-asan`
 runs it again under the address and undefined behaviour sanitisers, which is
 what makes the truncation sweeps prove a parser did not read past its buffer.

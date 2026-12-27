@@ -4,8 +4,6 @@
 #include <lib/nfc/protocols/iso14443_4a/iso14443_4a_listener.h>
 #include <lib/nfc/protocols/iso14443_3a/iso14443_3a.h>
 #include <lib/nfc/helpers/iso14443_crc.h>
-#include <mbedtls/des.h>
-#include <mbedtls/aes.h>
 
 #include "seos_credential.h"
 #include "secure_messaging.h"
